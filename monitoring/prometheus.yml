@@ -4,6 +4,11 @@ global:
 scrape_configs:
   - job_name: 'bibliotheque'
     metrics_path: '/actuator/prometheus'
+    # /actuator/prometheus est protege : Prometheus s'authentifie avec le compte MONITORING.
+    # Le mot de passe est fourni par un secret Docker (jamais ecrit dans ce fichier).
+    basic_auth:
+      username: 'prometheus'
+      password_file: /run/secrets/monitoring_password
     static_configs:
       # "app" = nom du service dans docker-compose.yml
       - targets: ['app:8080']

@@ -2,9 +2,6 @@ package com.examen.bibliotheque;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -17,11 +14,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@AutoConfigureObservability
+/** Tests fonctionnels de l'API (avec un utilisateur autorise). */
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-class LivreControllerTest {
+class LivreControllerTest extends AbstractSecuredTest {
 
     @Autowired
     private MockMvc mvc;
@@ -50,17 +45,17 @@ class LivreControllerTest {
     @Test
     void livreIntrouvable() throws Exception {
         mvc.perform(get("/api/livres/999")).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/livres/999")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/livres/999").with(admin())).andExpect(status().isNotFound());
     }
 
     @Test
     void supprimerLivre() throws Exception {
-        mvc.perform(delete("/api/livres/3")).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/livres/3").with(admin())).andExpect(status().isNoContent());
     }
 
     @Test
     void ajouterLivreValide() throws Exception {
-        mvc.perform(post("/api/livres")
+        mvc.perform(post("/api/livres").with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"Candide\",\"auteur\":\"Voltaire\",\"annee\":1759}"))
                 .andExpect(status().isCreated())
@@ -69,7 +64,7 @@ class LivreControllerTest {
 
     @Test
     void ajouterLivreInvalideRetourne400() throws Exception {
-        mvc.perform(post("/api/livres")
+        mvc.perform(post("/api/livres").with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"\",\"auteur\":\"\"}"))
                 .andExpect(status().isBadRequest());
@@ -77,15 +72,15 @@ class LivreControllerTest {
 
     @Test
     void emprunterEtRendre() throws Exception {
-        mvc.perform(post("/api/livres/2/emprunter")).andExpect(status().isOk());
-        mvc.perform(post("/api/livres/2/emprunter")).andExpect(status().isConflict());
-        mvc.perform(post("/api/livres/2/rendre")).andExpect(status().isOk());
-        mvc.perform(post("/api/livres/2/rendre")).andExpect(status().isConflict());
+        mvc.perform(post("/api/livres/2/emprunter").with(lecteur())).andExpect(status().isOk());
+        mvc.perform(post("/api/livres/2/emprunter").with(lecteur())).andExpect(status().isConflict());
+        mvc.perform(post("/api/livres/2/rendre").with(lecteur())).andExpect(status().isOk());
+        mvc.perform(post("/api/livres/2/rendre").with(lecteur())).andExpect(status().isConflict());
     }
 
     @Test
     void endpointsMonitoringExposes() throws Exception {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
-        mvc.perform(get("/actuator/prometheus")).andExpect(status().isOk());
+        mvc.perform(get("/actuator/prometheus").with(prometheus())).andExpect(status().isOk());
     }
 }

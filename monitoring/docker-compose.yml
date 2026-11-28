@@ -1,3 +1,4 @@
+# Les mots de passe sont lus depuis monitoring/.env (non versionne, voir .env.example).
 services:
   app:
     build: ..
@@ -5,6 +6,10 @@ services:
     container_name: bibliotheque
     ports:
       - "8080:8080"
+    environment:
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?definir APP_ADMIN_PASSWORD dans .env}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?definir APP_USER_PASSWORD dans .env}
+      APP_MONITORING_PASSWORD: ${APP_MONITORING_PASSWORD:?definir APP_MONITORING_PASSWORD dans .env}
     networks:
       - monitoring
 
@@ -13,6 +18,8 @@ services:
     container_name: prometheus
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    secrets:
+      - monitoring_password
     ports:
       - "9090:9090"
     depends_on:
@@ -26,13 +33,18 @@ services:
     ports:
       - "3001:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?definir GRAFANA_ADMIN_PASSWORD dans .env}
     volumes:
       - ./grafana/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
     depends_on:
       - prometheus
     networks:
       - monitoring
+
+secrets:
+  # Meme valeur que APP_MONITORING_PASSWORD, montee dans /run/secrets/ pour Prometheus
+  monitoring_password:
+    environment: APP_MONITORING_PASSWORD
 
 networks:
   monitoring:

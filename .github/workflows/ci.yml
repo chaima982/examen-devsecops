@@ -73,19 +73,48 @@ jobs:
       - name: Build Docker image
         run: docker build -t $DOCKER_IMAGE_NAME .
 
-      # 8. Test de l'image : le conteneur doit repondre
+      # 8. Test de l'image : le conteneur repond et les controles d'acces fonctionnent
+      #    (mots de passe aleatoires generes pour ce run, jamais stockes)
       - name: Test Docker image locally
         run: |
-          docker run -d --name bibliotheque-test -p 8080:8080 $DOCKER_IMAGE_NAME
+          ADMIN_PW=$(openssl rand -hex 16)
+          USER_PW=$(openssl rand -hex 16)
+          MON_PW=$(openssl rand -hex 16)
+          echo "::add-mask::$ADMIN_PW"; echo "::add-mask::$USER_PW"; echo "::add-mask::$MON_PW"
+
+          docker run -d --name bibliotheque-test -p 8080:8080 \
+            -e APP_ADMIN_PASSWORD="$ADMIN_PW" \
+            -e APP_USER_PASSWORD="$USER_PW" \
+            -e APP_MONITORING_PASSWORD="$MON_PW" \
+            $DOCKER_IMAGE_NAME
           for i in $(seq 1 30); do
             curl -sf http://localhost:8080/actuator/health && break
             sleep 2
           done
-          curl -f http://localhost:8080/
-          curl -f http://localhost:8080/api/livres
+
+          check() { # check <code attendu> <description> <args curl...>
+            expected=$1; desc=$2; shift 2
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$@")
+            if [ "$code" = "$expected" ]; then echo "OK   $desc -> $code"
+            else echo "FAIL $desc -> $code (attendu $expected)"; FAILED=1; fi
+          }
+          FAILED=0
+          URL=http://localhost:8080
+          JSON='{"titre":"Candide","auteur":"Voltaire","annee":1759}'
+          check 200 "GET public"                   $URL/api/livres
+          check 401 "POST sans authentification"   -X POST -H "Content-Type: application/json" -d "$JSON" $URL/api/livres
+          check 403 "POST avec role USER"          -X POST -u "lecteur:$USER_PW" -H "Content-Type: application/json" -d "$JSON" $URL/api/livres
+          check 201 "POST avec role ADMIN"         -X POST -u "admin:$ADMIN_PW" -H "Content-Type: application/json" -d "$JSON" $URL/api/livres
+          check 401 "DELETE sans authentification" -X DELETE $URL/api/livres/1
+          check 401 "Metriques sans authentification" $URL/actuator/prometheus
+          check 200 "Metriques avec compte MONITORING" -u "prometheus:$MON_PW" $URL/actuator/prometheus
+          echo "--- En-tetes de securite ---"
+          curl -sI $URL/api/livres | grep -iE "content-security-policy|x-frame-options|x-content-type-options|referrer-policy"
+
           docker logs bibliotheque-test
           docker stop bibliotheque-test
           docker rm bibliotheque-test
+          exit $FAILED
 
       # 9. Scan des vulnerabilites de l'image avec Trivy (rapport JSON)
       - name: Trivy report (json)
