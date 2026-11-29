@@ -21,11 +21,17 @@ jobs:
         with:
           fetch-depth: 0
 
-      # 2. Detection de secrets avec Gitleaks
+      # 2. Detection de secrets avec Gitleaks (CLI officiel, scan de TOUT l'historique git)
+      #    Le CLI remplace gitleaks-action, qui echoue au premier push d'un depot
+      #    (il cherche le parent du premier commit, qui n'existe pas).
       - name: Run Gitleaks scan
-        uses: gitleaks/gitleaks-action@v2
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.24.3
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz gitleaks
+          ./gitleaks git . --redact -v --exit-code 1 \
+            --report-format sarif --report-path results.sarif
 
       - name: Upload Gitleaks report
         if: always()
