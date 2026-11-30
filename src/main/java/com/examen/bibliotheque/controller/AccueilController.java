@@ -8,6 +8,6 @@ public class AccueilController {
 
     @GetMapping("/")
     public String accueil() {
-        return "Bienvenue sur l'API Bibliotheque - Examen DevSecOps 2026";
+        return "Bienvenue sur l'API Bibliotheque - Examen DevSecOps 2027";
     }
 }
