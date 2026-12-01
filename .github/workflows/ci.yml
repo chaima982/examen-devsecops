@@ -164,3 +164,4 @@ jobs:
       - name: Push Docker image
         if: github.event_name == 'push'
         run: docker push $DOCKER_IMAGE_NAME
+         # 9. Scan des vulnerabilites de l'image avec Trivy (rapport JSON)
